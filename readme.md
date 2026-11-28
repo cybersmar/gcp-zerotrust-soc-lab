@@ -1,6 +1,6 @@
 # GCP Zero-Trust SOC & Detection-as-Code Lab
 
-![SecOps CI](https://github.com/<YOUR_GITHUB_USER>/gcp-zerotrust-soc-lab/actions/workflows/secops-ci.yml/badge.svg)
+![SecOps CI](https://github.com/cybersmar/gcp-zerotrust-soc-lab/actions/workflows/secops-ci.yml/badge.svg)
 
 This repository implements a production-style, Zero-Trust Security Operations Center (SOC) in Google Cloud Platform (GCP), isolating a private Splunk Enterprise SIEM (`splunk-core`) and MISP threat intelligence platform (`misp-core`) behind tag-based VPC micro-segmentation, Cloud NAT, and Identity-Aware Proxy (IAP) tunnels with zero public administrative ports. Following Detection-as-Code and Infrastructure-as-Code principles, Linux hardening, Splunk Universal Forwarder mTLS telemetry, YARA file scanning, CIM-normalized log parsing, and MITRE ATT&CK-mapped Sigma rules are version-controlled and automated via Ansible, Python, and `pySigma`. Every infrastructure and detection change is validated through an automated GitHub Actions CI/CD pipeline enforcing secret scanning (Gitleaks), `ansible-lint`, Python regex unit tests (`pytest`), and automated Sigma-to-Splunk compilation before merging to `main`.
 
