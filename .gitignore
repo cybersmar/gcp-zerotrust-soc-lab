@@ -1,0 +1,20 @@
+# Secrets & environment variables
+.env
+*.pem
+*.key
+*.crt
+*vault_pass*
+ansible/inventory/hosts.ini
+gcp/.gcp.env
+
+# Raw logs & PII
+*.log
+*.pcap
+detections/tests/*raw*
+
+# Python / OS artifacts
+__pycache__/
+.venv/
+.pytest_cache/
+.DS_Store
+EOF

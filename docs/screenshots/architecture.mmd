@@ -1,0 +1,47 @@
+flowchart TB
+    Internet(["Internet<br/>Public Visitors & Scanners"])
+    Admin(["Admin Workstation<br/>CLI & Browser via gcloud"])
+
+    subgraph GCP_Access["GCP Zero-Trust Access Layer"]
+        IAP["GCP Identity-Aware Proxy (IAP)<br/>Source Range: 35.235.240.0/20<br/>IAM Auth + OS Login"]
+    end
+
+    subgraph GCP_VPC["GCP Private VPC (Tag-Based Micro-Segmentation)"]
+        Edge["Existing Web Server VM<br/>Tag: monitored-edge<br/>Splunk UF + auditd + YARA"]
+        Splunk["SIEM Core VM: splunk-core<br/>Rocky Linux 9 | No Public IP<br/>Splunk Enterprise + AI Toolkit"]
+        MISP["CTI Core VM: misp-core<br/>Rocky Linux 9 | No Public IP<br/>MISP (Docker) + MISP42"]
+        NAT["Cloud Router + Cloud NAT<br/>Outbound-Only Egress"]
+    end
+
+    ExtFeeds(["External Repos & OSINT Feeds<br/>Rocky Linux, CISA KEV, Abuse.ch"])
+
+    %% Public Ingress to Web Tier
+    Internet -->|"HTTPS / HTTP<br/>(Public Web Traffic)"| Edge
+
+    %% Zero-Trust Admin Plane via IAP
+    Admin -->|"Authenticated Tunnel"| IAP
+    IAP -->|"TCP 22 (SSH)"| Edge
+    IAP -->|"TCP 22 (SSH), 8000 (Web), 8088 (HEC)"| Splunk
+    IAP -->|"TCP 22 (SSH), 443 (MISP UI)"| MISP
+
+    %% East-West Micro-Segmented Data Plane
+    Edge -->|"Private VPC<br/>TCP 9997 (mTLS Log Forwarding)"| Splunk
+    Splunk -->|"Private VPC<br/>TCP 443 (MISP42 API & Sightings)"| MISP
+
+    %% Outbound-Only Cloud NAT Egress
+    Splunk -.->|"OS Patches & Updates"| NAT
+    MISP -.->|"Threat Feed Sync"| NAT
+    NAT -.->|"Stateless Outbound HTTPS<br/>(Zero Inbound Connections)"| ExtFeeds
+
+    %% High-Contrast Styling (Light & Dark Mode Friendly)
+    classDef external fill:#1e293b,stroke:#64748b,color:#f8fafc,stroke-width:1.5px;
+    classDef iap fill:#7c2d12,stroke:#f97316,color:#fff7ed,stroke-width:2px;
+    classDef edge fill:#1e3a5f,stroke:#38bdf8,color:#f0f9ff,stroke-width:1.5px;
+    classDef core fill:#064e3b,stroke:#10b981,color:#ecfdf5,stroke-width:2px;
+    classDef nat fill:#312e81,stroke:#818cf8,color:#eef2ff,stroke-width:1.5px;
+
+    class Internet,Admin,ExtFeeds external;
+    class IAP iap;
+    class Edge edge;
+    class Splunk,MISP core;
+    class NAT nat;

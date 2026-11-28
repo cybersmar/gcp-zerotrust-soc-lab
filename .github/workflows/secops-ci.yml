@@ -1,0 +1,91 @@
+name: SecOps CI (Secrets, IaC, Python, Detections)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-scan:
+    name: Gitleaks Secrets Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
+  ansible-lint:
+    name: Ansible IaC Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Lint Ansible Playbooks
+        run: |
+          if find ansible/playbooks -name "*.yml" -o -name "*.yaml" | grep -q .; then
+            pip install ansible-lint
+            ansible-lint ansible/playbooks/
+          else
+            echo "No Ansible playbooks yet (populated in Phase 1)."
+          fi
+
+  python-tests:
+    name: Python Lint & Regex Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Run Ruff & Pytest
+        run: |
+          if find python-pipelines/src -name "*.py" | grep -q .; then
+            pip install ruff pytest
+            if [ -f python-pipelines/requirements.txt ]; then
+              pip install -r python-pipelines/requirements.txt
+            fi
+            ruff check python-pipelines/
+            pytest python-pipelines/tests/
+          else
+            echo "No Python pipelines yet (populated in Phase 2)."
+          fi
+
+  detection-validation:
+    name: Sigma & YARA Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Validate Sigma Rules
+        run: |
+          if find detections/sigma -name "*.yml" | grep -q .; then
+            pip install sigma-cli
+            sigma plugin install splunk
+            sigma check detections/sigma/
+            sigma convert -t splunk -f savedsearches -p splunk_cim \
+              detections/sigma/ -o detections/compiled-splunk/savedsearches.conf
+          else
+            echo "No Sigma rules yet (populated in Phase 4)."
+          fi
+      - name: Compile YARA Rules
+        run: |
+          if find detections/yara -name "*.yar" | grep -q .; then
+            sudo apt-get update && sudo apt-get install -y yara
+            for rule in detections/yara/*.yar; do
+              yarac "$rule" /tmp/test.yarc
+            done
+          else
+            echo "No YARA rules yet (populated in Phase 1)."
+          fi
